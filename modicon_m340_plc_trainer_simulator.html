@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modicon M340 PLC Trainer Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #0b1017;
+      --panel-dark: #131b26;
+      --panel-border: #253346;
+      --metal-light: #cbd5e1;
+      --metal-mid: #94a3b8;
+      --metal-dark: #475569;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-canvas);
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Perforated aluminum rack background inspired by the faculty trainer */
+    .perforated-rack {
+      background-color: #2c3540;
+      background-image:
+        radial-gradient(rgba(15, 23, 42, 0.72) 26%, transparent 28%),
+        radial-gradient(rgba(255, 255, 255, 0.08) 26%, transparent 28%);
+      background-size: 16px 16px;
+      background-position: 0 0, 1px 1px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Brushed metal enclosure for the control box */
+    .brushed-metal {
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.03) 0px,
+          rgba(255, 255, 255, 0.03) 1px,
+          transparent 1px,
+          transparent 4px
+        ),
+        linear-gradient(160deg, #cbd5e1 0%, #94a3b8 45%, #64748b 100%);
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.65),
+        inset 0 -3px 6px rgba(15, 23, 42, 0.45),
+        0 14px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Pilot lamp LED physics */
+    .pilot-lamp {
+      position: relative;
+      border-radius: 9999px;
+      transition: all 120ms ease;
+      box-shadow:
+        inset 0 2px 4px rgba(255, 255, 255, 0.55),
+        inset 0 -4px 6px rgba(0, 0, 0, 0.55),
+        0 2px 5px rgba(0, 0, 0, 0.5);
+    }
+
+    .pilot-lamp::after {
+      content: '';
+      position: absolute;
+      top: 16%;
+      left: 22%;
+      width: 34%;
+      height: 24%;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.55);
+      filter: blur(0.6px);
+      pointer-events: none;
+    }
+
+    .lamp-red.off    { background: radial-gradient(circle at 35% 30%, #7f1d1d, #3b0a0a); }
+    .lamp-red.on     { background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 55%, #991b1b); box-shadow: 0 0 18px rgba(239, 68, 68, 0.92), 0 0 34px rgba(239, 68, 68, 0.45), inset 0 2px 4px rgba(255,255,255,0.7); }
+
+    .lamp-yellow.off { background: radial-gradient(circle at 35% 30%, #713f12, #361d06); }
+    .lamp-yellow.on  { background: radial-gradient(circle at 35% 30%, #fef08a, #eab308 55%, #a16207); box-shadow: 0 0 18px rgba(234, 179, 8, 0.92), 0 0 34px rgba(234, 179, 8, 0.45), inset 0 2px 4px rgba(255,255,255,0.75); }
+
+    .lamp-blue.off   { background: radial-gradient(circle at 35% 30%, #1e3a8a, #0c193d); }
+    .lamp-blue.on    { background: radial-gradient(circle at 35% 30%, #93c5fd, #3b82f6 55%, #1d4ed8); box-shadow: 0 0 18px rgba(59, 130, 246, 0.92), 0 0 34px rgba(59, 130, 246, 0.45), inset 0 2px 4px rgba(255,255,255,0.75); }
+
+    .lamp-green.off  { background: radial-gradient(circle at 35% 30%, #14532d, #072413); }
+    .lamp-green.on   { background: radial-gradient(circle at 35% 30%, #86efac, #22c55e 55%, #15803d); box-shadow: 0 0 18px rgba(34, 197, 94, 0.92), 0 0 34px rgba(34, 197, 94, 0.45), inset 0 2px 4px rgba(255,255,255,0.75); }
+
+    .lamp-white.off  { background: radial-gradient(circle at 35% 30%, #64748b, #1e293b); }
+    .lamp-white.on   { background: radial-gradient(circle at 35% 30%, #ffffff, #e2e8f0 60%, #94a3b8); box-shadow: 0 0 18px rgba(248, 250, 252, 0.95), 0 0 32px rgba(226, 232, 240, 0.45), inset 0 2px 4px rgba(255,255,255,0.9); }
+
+    /* E-Stop mushroom button */
+    .estop-cap {
+      background: radial-gradient(circle at 35% 30%, #f87171, #dc2626 55%, #7f1d1d);
+      box-shadow:
+        0 6px 0 #5c0b0b,
+        0 10px 18px rgba(0, 0, 0, 0.55),
+        inset 0 3px 6px rgba(255, 255, 255, 0.45);
+      transition: transform 90ms ease, box-shadow 90ms ease;
+    }
+    .estop-cap.latched {
+      transform: translateY(4px);
+      background: radial-gradient(circle at 50% 50%, #b91c1c, #7f1d1d 75%, #450a0a);
+      box-shadow:
+        0 2px 0 #3b0707,
+        0 4px 8px rgba(0, 0, 0, 0.65),
+        inset 0 4px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    /* DIN terminal strip accent */
+    .terminal-strip {
+      background: repeating-linear-gradient(
+        to bottom,
+        #334155 0px,
+        #334155 7px,
+        #1e293b 7px,
+        #1e293b 9px
+      );
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 1. TOP STATUS BAR -->
+  <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand + Bridge Status -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-2 pr-2 border-r border-slate-800">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+          <span class="font-semibold text-sm tracking-tight text-slate-100">Modicon M340 Trainer</span>
+        </div>
+
+        <button id="btnBridgeToggle" type="button"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900 border-slate-700 hover:border-sky-500/60 text-slate-200"
+          title="Klikni za povezivanje na lokalni WebSocket bridge (ws://127.0.0.1:8765)">
+          <span id="bridgeDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+          <span id="bridgeText" class="mono">Local Demo Mode</span>
+        </button>
+
+        <div class="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-xs text-slate-400">
+          <span>Scan:</span>
+          <span id="scanCounter" class="mono text-sky-400 font-semibold">0</span>
+        </div>
+      </div>
+
+      <!-- Mode & Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-xs">
+          <button id="modeDemoBtn" type="button"
+            class="px-2.5 py-1 rounded-md font-medium bg-sky-600 text-white transition cursor-pointer">
+            Offline Demo
+          </button>
+          <button id="modeLiveBtn" type="button"
+            class="px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer">
+            Live Bridge
+          </button>
+        </div>
+
+        <select id="presetSelect"
+          class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+          <option value="start_stop">Program: Start/Stop + E-Stop</option>
+          <option value="conveyor">Program: Traka &amp; Senzori</option>
+          <option value="passthrough">Program: Passthrough (Test)</option>
+        </select>
+
+        <button id="btnMapping" type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition cursor-pointer">
+          Mapiranje adresa
+        </button>
+
+        <button id="btnBridgeCode" type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 transition cursor-pointer">
+          bridge.py
+        </button>
+
+        <button id="btnResetAll" type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-950/70 hover:bg-rose-900/80 border border-rose-800/70 text-rose-200 transition cursor-pointer">
+          Reset sve
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Inline Toast / Status Banner (no alert()) -->
+  <div id="toastBanner" class="hidden max-w-[1440px] w-full mx-auto px-4 pt-2">
+    <div class="flex items-center justify-between gap-3 px-3.5 py-2 rounded-lg bg-slate-900 border border-sky-500/40 text-xs text-slate-200">
+      <span id="toastText">Poruka</span>
+      <button id="toastClose" type="button" class="text-slate-400 hover:text-white cursor-pointer">✕</button>
+    </div>
+  </div>
+
+  <!-- MAIN TRAINER RACK -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5">
+    <section class="perforated-rack rounded-2xl border border-slate-600/50 p-3 sm:p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+
+        <!-- 2. LEFT COLUMN: PROXIMITY / OPTICAL SENSORS + TERMINAL STRIP -->
+        <aside class="lg:col-span-3 flex flex-col gap-3">
+          <div class="bg-slate-950/90 border border-slate-700/80 rounded-xl p-3.5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Senzori (Ulazi)</h2>
+                <p class="text-[11px] text-slate-500">Klikni za detekciju objekta</p>
+              </div>
+              <span class="mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">24V DC</span>
+            </div>
+
+            <div id="sensorsContainer" class="space-y-2.5"></div>
+          </div>
+
+          <!-- DIN Terminal Strip -->
+          <div class="bg-slate-950/90 border border-slate-700/80 rounded-xl p-3">
+            <div class="flex items-center justify-between text-[10px] mono text-slate-400 mb-2">
+              <span>KLEME X1–X4</span>
+              <span>COM / +24V</span>
+            </div>
+            <div class="terminal-strip h-14 rounded-md border border-slate-600/60 flex items-center justify-around px-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80 border border-slate-900"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400/80 border border-slate-900"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-300/80 border border-slate-900"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400/80 border border-slate-900"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/80 border border-slate-900"></span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- RIGHT AREA: 3. MODULES (PLC + HMI + VFD) & 4. CONTROL BOX -->
+        <div class="lg:col-span-9 flex flex-col gap-4 sm:gap-5">
+
+          <!-- 3. TOP MODULES ROW -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+            <!-- Schneider Modicon M340 Rack -->
+            <div class="xl:col-span-5 bg-slate-950/95 border border-slate-700/80 rounded-xl p-3.5">
+              <div class="flex items-center justify-between mb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold tracking-wide">SCHNEIDER</span>
+                  <h2 class="text-xs font-semibold text-slate-200">Modicon M340 Rack</h2>
+                </div>
+                <span class="mono text-[10px] text-slate-400">BMX P34 2020</span>
+              </div>
+
+              <div class="grid grid-cols-4 gap-2">
+                <!-- PSU -->
+                <div class="bg-[#e8e4d9] text-slate-900 rounded-lg p-2 border border-slate-400 flex flex-col justify-between min-h-[126px]">
+                  <div class="text-[9px] font-bold uppercase tracking-tight border-b border-slate-400/60 pb-1">PSU 24V</div>
+                  <div class="space-y-1.5 my-2 text-[9px] mono">
+                    <div class="flex items-center justify-between">
+                      <span>PWR</span>
+                      <span class="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#22c55e]"></span>
+                    </div>
+                  </div>
+                  <div class="text-[9px] mono text-slate-600">SLOT 0</div>
+                </div>
+
+                <!-- CPU -->
+                <div class="bg-[#ebe7dc] text-slate-900 rounded-lg p-2 border border-slate-400 flex flex-col justify-between min-h-[126px]">
+                  <div class="text-[9px] font-bold uppercase tracking-tight border-b border-slate-400/60 pb-1">CPU M340</div>
+                  <div class="space-y-1 my-1.5 text-[9px] mono">
+                    <div class="flex items-center justify-between">
+                      <span>RUN</span>
+                      <span id="ledRun" class="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#22c55e]"></span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span>I/O</span>
+                      <span id="ledIo" class="h-2 w-2 rounded-full bg-amber-400"></span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span>ETH</span>
+                      <span id="ledEth" class="h-2 w-2 rounded-full bg-slate-400"></span>
+                    </div>
+                  </div>
+                  <div class="text-[9px] mono text-slate-600">SLOT 1</div>
+                </div>
+
+                <!-- DI Module -->
+                <div class="bg-[#e8e4d9] text-slate-900 rounded-lg p-2 border border-slate-400 flex flex-col justify-between min-h-[126px]">
+                  <div class="text-[9px] font-bold uppercase tracking-tight border-b border-slate-400/60 pb-1">DI 16x24V</div>
+                  <div id="plcDiLeds" class="grid grid-cols-4 gap-1 my-2"></div>
+                  <div class="text-[9px] mono text-slate-600">SLOT 2 %I</div>
+                </div>
+
+                <!-- DQ Module -->
+                <div class="bg-[#e8e4d9] text-slate-900 rounded-lg p-2 border border-slate-400 flex flex-col justify-between min-h-[126px]">
+                  <div class="text-[9px] font-bold uppercase tracking-tight border-b border-slate-400/60 pb-1">DQ 16xREL</div>
+                  <div id="plcDqLeds" class="grid grid-cols-4 gap-1 my-2"></div>
+                  <div class="text-[9px] mono text-slate-600">SLOT 3 %Q</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Schneider Magelis HMI -->
+            <div class="xl:col-span-4 bg-slate-950/95 border border-slate-700/80 rounded-xl p-3.5 flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-200">Magelis HMI Panel</span>
+                <div class="flex gap-1">
+                  <button data-hmi-tab="overview" class="hmi-tab px-2 py-0.5 rounded text-[10px] font-medium bg-sky-600 text-white cursor-pointer">Pregled</button>
+                  <button data-hmi-tab="alarms" class="hmi-tab px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300 cursor-pointer">Alarmi</button>
+                  <button data-hmi-tab="vfd" class="hmi-tab px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300 cursor-pointer">VFD</button>
+                </div>
+              </div>
+
+              <div id="hmiScreen" class="flex-1 bg-[#081526] border-2 border-slate-700 rounded-lg p-3 mono text-xs flex flex-col justify-between min-h-[126px]">
+                <!-- Dynamically rendered -->
+              </div>
+            </div>
+
+            <!-- Altivar VFD -->
+            <div class="xl:col-span-3 bg-slate-900/95 border border-slate-700/80 rounded-xl p-3.5 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-xs font-semibold text-slate-100">Altivar VFD</h2>
+                  <p class="text-[10px] mono text-slate-400" id="vfdAddrLabel">%MW10</p>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] mono">
+                  <span class="flex items-center gap-1"><span id="vfdRunLed" class="h-2 w-2 rounded-full bg-slate-600"></span>RUN</span>
+                  <span class="flex items-center gap-1"><span id="vfdFaultLed" class="h-2 w-2 rounded-full bg-slate-600"></span>FLT</span>
+                </div>
+              </div>
+
+              <div class="my-2.5 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex items-center justify-between">
+                <div>
+                  <div class="text-[10px] text-slate-500 uppercase">Frekvencija</div>
+                  <div class="text-xl font-bold mono text-emerald-400"><span id="vfdHz">0.0</span> <span class="text-xs text-slate-400">Hz</span></div>
+                </div>
+                <!-- Green rotary knob visual -->
+                <button id="vfdKnobBtn" type="button" title="Klikni za prebacivanje RUN/STOP"
+                  class="h-11 w-11 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-800 border-2 border-slate-700 shadow-lg flex items-center justify-center cursor-pointer transition-transform"
+                  style="transform: rotate(0deg);">
+                  <span class="w-1 h-4 bg-white rounded-full -translate-y-2"></span>
+                </button>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-[10px] mono text-slate-400 mb-1">
+                  <span>Ref. brzina</span>
+                  <span id="vfdPct">0%</span>
+                </div>
+                <input id="vfdSlider" type="range" min="0" max="100" value="0"
+                  class="w-full accent-emerald-500 cursor-pointer" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. BOTTOM CONTROL BOX (BRUSHED METAL) -->
+          <section class="brushed-metal rounded-2xl border border-slate-300/60 p-4 sm:p-5 text-slate-900">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-slate-700/25">
+              <div>
+                <h2 class="text-sm font-bold tracking-tight text-slate-900">Komandna kutija — Operator Panel</h2>
+                <p class="text-[11px] text-slate-700">8 signalnih lampica, tasteri, preklopnici, E-Stop i 4 donja prekidača</p>
+              </div>
+              <span class="mono text-[11px] px-2 py-0.5 rounded bg-slate-900/15 text-slate-900 font-semibold">PANEL A1</span>
+            </div>
+
+            <!-- 8 Pilot Lamps (2 rows x 4) -->
+            <div class="bg-slate-900/85 rounded-xl p-3.5 mb-4 border border-slate-700/60">
+              <div id="pilotLampsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3.5"></div>
+            </div>
+
+            <!-- Upper/Middle Controls + E-Stop -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center mb-4">
+              <!-- Push buttons & selector switches -->
+              <div class="md:col-span-8 bg-slate-800/85 rounded-xl p-3.5 border border-slate-600/60">
+                <div id="upperControlsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+              </div>
+
+              <!-- E-Stop Mushroom -->
+              <div class="md:col-span-4 bg-amber-300/90 border-2 border-slate-900 rounded-xl p-3.5 flex flex-col items-center justify-center shadow-inner">
+                <span class="text-[10px] font-extrabold uppercase tracking-widest text-slate-900 mb-2">Emergency Stop</span>
+                <button id="estopBtn" type="button"
+                  class="estop-cap h-16 w-16 rounded-full border-4 border-slate-900 cursor-pointer flex items-center justify-center text-white font-bold text-[10px] tracking-wider"
+                  aria-pressed="false">
+                  STOP
+                </button>
+                <div class="mt-2 flex items-center gap-2">
+                  <span id="estopStatusLabel" class="mono text-[11px] font-bold text-emerald-900">AKTIVNO (OK)</span>
+                  <button id="estopResetBtn" type="button"
+                    class="hidden px-2 py-0.5 rounded bg-slate-900 text-amber-300 text-[10px] font-semibold cursor-pointer">
+                    Povuci / Reset
+                  </button>
+                </div>
+                <span id="estopAddrLabel" class="mono text-[10px] text-slate-800 mt-0.5">%I0.0</span>
+              </div>
+            </div>
+
+            <!-- Bottom row: 4 rectangular switches -->
+            <div class="bg-slate-900/85 rounded-xl p-3 border border-slate-700/60">
+              <div id="bottomSwitchesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. COMPACT LIVE I/O MONITOR STRIP -->
+    <section class="mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Live I/O Monitor</h3>
+          <span class="mono text-[11px] text-slate-500">%I / %M / %Q / %MW</span>
+        </div>
+        <div id="ioSummaryBadges" class="flex flex-wrap gap-2 text-[11px] mono"></div>
+      </div>
+      <div id="ioMonitorChips" class="flex flex-wrap gap-1.5"></div>
+    </section>
+  </main>
+
+  <!-- ADDRESS MAPPING DRAWER -->
+  <div id="mappingDrawer" class="fixed inset-0 z-50 hidden">
+    <div id="mappingBackdrop" class="absolute inset-0 bg-black/70 backdrop-blur-xs"></div>
+    <div class="relative ml-auto h-full w-full max-w-xl bg-slate-950 border-l border-slate-800 flex flex-col shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-sm text-slate-100">Mapiranje PLC Adresa</h3>
+          <p class="text-xs text-slate-400">Automatski se čuva u <span class="mono">localStorage</span></p>
+        </div>
+        <button id="closeMappingBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">Zatvori</button>
+      </div>
+      <div id="mappingFormBody" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+      <div class="p-4 border-t border-slate-800 flex items-center justify-between gap-2">
+        <button id="resetMappingBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer">Vrati zadano</button>
+        <button id="saveMappingBtn" type="button" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer">Sačuvaj mapiranje</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BRIDGE.PY MODAL -->
+  <div id="bridgeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div id="bridgeBackdrop" class="absolute inset-0 bg-black/75"></div>
+    <div class="relative w-full max-w-2xl bg-slate-950 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-100">Lokalni Modbus TCP → WebSocket Bridge (bridge.py)</h3>
+          <p class="text-xs text-slate-400">Povezuje Unity Pro / EcoStruxure Simulator (<span class="mono">127.0.0.1:502</span>) sa browserom</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="copyBridgeBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer">Kopiraj</button>
+          <button id="closeBridgeBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">✕</button>
+        </div>
+      </div>
+      <pre id="bridgeCodeBlock" class="p-4 text-xs mono text-emerald-300 overflow-x-auto max-h-[65vh] bg-[#060a10]"></pre>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'modicon_m340_address_map_v1';
+      const WS_URL = 'ws://127.0.0.1:8765';
+
+      // Default addresses matching typical Modicon M340 lab exercises
+      const DEFAULT_MAP = {
+        // Sensors (%I)
+        sen_ind:   '%I0.1',
+        sen_cap:   '%I0.2',
+        sen_opt:   '%I0.3',
+        sen_ult:   '%I0.4',
+        // E-Stop (%I)
+        estop:     '%I0.0',
+        // Upper/middle controls (%I / %M)
+        btn_start: '%I0.5',
+        btn_stop:  '%I0.6',
+        sel_auto:  '%M10',
+        btn_ack:   '%M11',
+        // Bottom 4 rectangular switches (%M)
+        sw_1:      '%M20',
+        sw_2:      '%M21',
+        sw_3:      '%M22',
+        sw_4:      '%M23',
+        // 8 Pilot lamps (%Q / %M)
+        lamp_r1:   '%Q0.0',
+        lamp_r2:   '%Q0.1',
+        lamp_y1:   '%Q0.2',
+        lamp_y2:   '%Q0.3',
+        lamp_b1:   '%Q0.4',
+        lamp_b2:   '%Q0.5',
+        lamp_g1:   '%Q0.6',
+        lamp_w1:   '%Q0.7',
+        // VFD (%MW)
+        vfd_speed: '%MW10'
+      };
+
+      const SENSORS = [
+        { id: 'sen_ind', name: 'Induktivni', type: 'PNP M12', accent: 'text-sky-400' },
+        { id: 'sen_cap', name: 'Kapacitivni', type: 'M18', accent: 'text-amber-400' },
+        { id: 'sen_opt', name: 'Optički', type: 'Refleks', accent: 'text-emerald-400' },
+        { id: 'sen_ult', name: 'Ultrazvučni', type: 'Analogni/DI', accent: 'text-purple-400' }
+      ];
+
+      const PILOT_LAMPS = [
+        { id: 'lamp_r1', label: 'ALARM 1', color: 'red' },
+        { id: 'lamp_r2', label: 'GREŠKA', color: 'red' },
+        { id: 'lamp_y1', label: 'ČEKANJE', color: 'yellow' },
+        { id: 'lamp_y2', label: 'UPOZOR.', color: 'yellow' },
+        { id: 'lamp_b1', label: 'AUTO', color: 'blue' },
+        { id: 'lamp_b2', label: 'POMOĆ', color: 'blue' },
+        { id: 'lamp_g1', label: 'RUN / RAD', color: 'green' },
+        { id: 'lamp_w1', label: 'NAPON', color: 'white' }
+      ];
+
+      const UPPER_CONTROLS = [
+        { id: 'btn_start', label: 'START', kind: 'momentary', tone: 'emerald' },
+        { id: 'btn_stop',  label: 'STOP',  kind: 'momentary', tone: 'rose' },
+        { id: 'sel_auto',  label: 'AUTO/MAN', kind: 'latch', tone: 'sky' },
+        { id: 'btn_ack',   label: 'ACK / RST', kind: 'momentary', tone: 'amber' }
+      ];
+
+      const BOTTOM_SWITCHES = [
+        { id: 'sw_1', label: 'PREKIDAČ 1' },
+        { id: 'sw_2', label: 'PREKIDAČ 2' },
+        { id: 'sw_3', label: 'PREKIDAČ 3' },
+        { id: 'sw_4', label: 'PREKIDAČ 4' }
+      ];
+
+      const BRIDGE_PYTHON_CODE = `# bridge.py - Lokalni most: Unity Pro / EcoStruxure Simulator (Modbus TCP) <-> Browser
+import asyncio
+import json
+from pymodbus.client import ModbusTcpClient
+import websockets
+
+MODBUS_IP = "127.0.0.1"
+MODBUS_PORT = 502
+WS_HOST = "127.0.0.1"
+WS_PORT = 8765
+
+clients = set()
+
+async def handler(websocket):
+    clients.add(websocket)
+    print(f"[WS] Spojen klijent: {websocket.remote_address}")
+    try:
+        async for message in websocket:
+            data = json.loads(message)
+            # Ovdje mozes upisivati %M / %MW iz browsera u Modbus TCP po potrebi
+            if data.get("type") == "write_coil":
+                pass
+    finally:
+        clients.discard(websocket)
+
+async def modbus_poll_loop():
+    client = ModbusTcpClient(MODBUS_IP, port=MODBUS_PORT)
+    while True:
+        connected = client.connect()
+        payload = {"connected": connected, "coils": {}, "registers": {}}
+        if connected:
+            try:
+                coils = client.read_coils(0, count=32)
+                regs = client.read_holding_registers(0, count=16)
+                if not coils.isError():
+                    payload["coils"] = {f"%Q0.{i}": bool(coils.bits[i]) for i in range(8)}
+                if not regs.isError():
+                    payload["registers"] = {"%MW10": regs.registers[10] if len(regs.registers) > 10 else 0}
+            except Exception as exc:
+                payload["error"] = str(exc)
+        msg = json.dumps(payload)
+        if clients:
+            await asyncio.gather(*(ws.send(msg) for ws in list(clients)), return_exceptions=True)
+        await asyncio.sleep(0.15)
+
+async def main():
+    async with websockets.serve(handler, WS_HOST, WS_PORT):
+        print(f"[WS] Slusam na ws://{WS_HOST}:{WS_PORT} -> Modbus {MODBUS_IP}:{MODBUS_PORT}")
+        await modbus_poll_loop()
+
+if __name__ == "__main__":
+    asyncio.run(main())
+`;
+
+      function loadAddressMap() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...DEFAULT_MAP };
+          return { ...DEFAULT_MAP, ...JSON.parse(raw) };
+        } catch {
+          return { ...DEFAULT_MAP };
+        }
+      }
+
+      const state = {
+        addressMap: loadAddressMap(),
+        mode: 'demo', // 'demo' | 'live'
+        preset: 'start_stop',
+        hmiTab: 'overview',
+        scanCount: 0,
+        ws: null,
+        wsConnected: false,
+        // Physical inputs (true = active / pressed / detected)
+        inputs: {
+          estop: false, // true = E-Stop LATCHED (trip)
+          sen_ind: false,
+          sen_cap: false,
+          sen_opt: false,
+          sen_ult: false,
+          btn_start: false,
+          btn_stop: false,
+          sel_auto: true,
+          btn_ack: false,
+          sw_1: false,
+          sw_2: false,
+          sw_3: false,
+          sw_4: false
+        },
+        // Internal memory / latched states
+        motorRunning: false,
+        alarmLatched: false,
+        vfdSpeedPct: 0,
+        // Computed outputs
+        outputs: {
+          lamp_r1: false,
+          lamp_r2: false,
+          lamp_y1: false,
+          lamp_y2: false,
+          lamp_b1: false,
+          lamp_b2: false,
+          lamp_g1: false,
+          lamp_w1: true
+        }
+      };
+
+      function showToast(msg) {
+        const banner = document.getElementById('toastBanner');
+        const text = document.getElementById('toastText');
+        text.textContent = msg;
+        banner.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => banner.classList.add('hidden'), 4200);
+      }
+
+      function renderStaticControls() {
+        // Sensors
+        const senWrap = document.getElementById('sensorsContainer');
+        senWrap.innerHTML = SENSORS.map(s => `
+          <button type="button" data-sensor="${s.id}"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700/80 hover:border-sky-500/60 transition cursor-pointer text-left">
+            <div class="flex items-center gap-2.5">
+              <span class="h-7 w-4 rounded-sm bg-gradient-to-b from-slate-300 to-slate-600 border border-slate-900 flex items-center justify-center">
+                <span data-sen-led="${s.id}" class="h-2 w-2 rounded-full bg-slate-700"></span>
+              </span>
+              <div>
+                <div class="text-xs font-semibold text-slate-100">${s.name}</div>
+                <div class="text-[10px] mono text-slate-400">${s.type} · <span data-addr="${s.id}">${state.addressMap[s.id]}</span></div>
+              </div>
+            </div>
+            <span data-sen-badge="${s.id}" class="mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">OFF</span>
+          </button>
+        `).join('');
+
+        // PLC DI/DQ mini LEDs
+        const diWrap = document.getElementById('plcDiLeds');
+        const dqWrap = document.getElementById('plcDqLeds');
+        diWrap.innerHTML = Array.from({ length: 8 }, (_, i) => `<span class="h-2 w-2 rounded-full bg-slate-400" data-di="${i}"></span>`).join('');
+        dqWrap.innerHTML = Array.from({ length: 8 }, (_, i) => `<span class="h-2 w-2 rounded-full bg-slate-400" data-dq="${i}"></span>`).join('');
+
+        // 8 Pilot Lamps
+        const lampGrid = document.getElementById('pilotLampsGrid');
+        lampGrid.innerHTML = PILOT_LAMPS.map(l => `
+          <div class="flex flex-col items-center bg-slate-950/70 rounded-lg p-2.5 border border-slate-800">
+            <div id="lamp_${l.id}" class="pilot-lamp lamp-${l.color} off h-11 w-11 border-2 border-slate-700"></div>
+            <span class="mt-2 text-[11px] font-bold tracking-wide text-slate-100">${l.label}</span>
+            <span data-addr="${l.id}" class="mono text-[10px] text-slate-400">${state.addressMap[l.id]}</span>
+          </div>
+        `).join('');
+
+        // Upper controls
+        const upperGrid = document.getElementById('upperControlsGrid');
+        upperGrid.innerHTML = UPPER_CONTROLS.map(c => `
+          <button type="button" data-ctrl="${c.id}" data-kind="${c.kind}"
+            class="flex flex-col items-center justify-center p-2.5 rounded-lg bg-slate-900 border-2 border-slate-600 hover:border-sky-400 transition cursor-pointer select-none">
+            <span id="ctrlDot_${c.id}" class="h-5 w-5 rounded-full bg-slate-600 border border-slate-400 mb-1.5"></span>
+            <span class="text-[11px] font-bold text-slate-100">${c.label}</span>
+            <span data-addr="${c.id}" class="mono text-[10px] text-slate-400">${state.addressMap[c.id]}</span>
+          </button>
+        `).join('');
+
+        // Bottom 4 rectangular switches
+        const bottomGrid = document.getElementById('bottomSwitchesGrid');
+        bottomGrid.innerHTML = BOTTOM_SWITCHES.map(sw => `
+          <button type="button" data-switch="${sw.id}"
+            class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 hover:border-sky-400 transition cursor-pointer">
+            <div class="text-left">
+              <div class="text-[11px] font-semibold text-slate-100">${sw.label}</div>
+              <div data-addr="${sw.id}" class="mono text-[10px] text-slate-400">${state.addressMap[sw.id]}</div>
+            </div>
+            <span id="swPill_${sw.id}" class="mono text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">0</span>
+          </button>
+        `).join('');
+      }
+
+      function runScanCycle() {
+        state.scanCount += 1;
+
+        if (state.mode === 'demo') {
+          const estopTrip = state.inputs.estop;
+          const anySensor = state.inputs.sen_ind || state.inputs.sen_cap || state.inputs.sen_opt || state.inputs.sen_ult;
+
+          if (estopTrip) {
+            state.motorRunning = false;
+            state.alarmLatched = true;
+          } else if (state.inputs.btn_ack) {
+            state.alarmLatched = false;
+          }
+
+          if (state.preset === 'start_stop') {
+            if (!estopTrip && state.inputs.btn_start && !state.inputs.btn_stop) {
+              state.motorRunning = true;
+            }
+            if (state.inputs.btn_stop || estopTrip) {
+              state.motorRunning = false;
+            }
+          } else if (state.preset === 'conveyor') {
+            if (!estopTrip && anySensor && !state.inputs.btn_stop) {
+              state.motorRunning = true;
+            } else if (state.inputs.btn_stop || estopTrip) {
+              state.motorRunning = false;
+            }
+          } else if (state.preset === 'passthrough') {
+            state.motorRunning = !estopTrip && (state.inputs.btn_start || state.inputs.sw_1);
+          }
+
+          const effectiveSpeed = state.motorRunning ? (state.vfdSpeedPct > 0 ? state.vfdSpeedPct : 50) : 0;
+
+          state.outputs = {
+            lamp_r1: estopTrip,
+            lamp_r2: state.alarmLatched && !estopTrip,
+            lamp_y1: !state.motorRunning && !estopTrip && state.inputs.sel_auto,
+            lamp_y2: anySensor,
+            lamp_b1: state.inputs.sel_auto,
+            lamp_b2: state.inputs.sw_1 || state.inputs.sw_2,
+            lamp_g1: state.motorRunning,
+            lamp_w1: true
+          };
+
+          // Sync VFD knob angle
+          const knob = document.getElementById('vfdKnobBtn');
+          if (knob) {
+            const deg = Math.round((effectiveSpeed / 100) * 270);
+            knob.style.transform = `rotate(${deg}deg)`;
+          }
+          const hz = (effectiveSpeed * 0.5).toFixed(1);
+          document.getElementById('vfdHz').textContent = hz;
+          document.getElementById('vfdPct').textContent = `${effectiveSpeed}%`;
+          document.getElementById('vfdRunLed').className = `h-2 w-2 rounded-full ${state.motorRunning ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-slate-600'}`;
+          document.getElementById('vfdFaultLed').className = `h-2 w-2 rounded-full ${estopTrip ? 'bg-rose-500 shadow-[0_0_8px_#f43f5e]' : 'bg-slate-600'}`;
+        }
+
+        updateVisuals();
+      }
+
+      function updateVisuals() {
+        document.getElementById('scanCounter').textContent = state.scanCount;
+
+        // Address labels
+        document.querySelectorAll('[data-addr]').forEach(el => {
+          const key = el.getAttribute('data-addr');
+          if (state.addressMap[key]) el.textContent = state.addressMap[key];
+        });
+        document.getElementById('estopAddrLabel').textContent = state.addressMap.estop;
+        document.getElementById('vfdAddrLabel').textContent = state.addressMap.vfd_speed;
+
+        // Sensors
+        SENSORS.forEach(s => {
+          const active = !!state.inputs[s.id];
+          const led = document.querySelector(`[data-sen-led="${s.id}"]`);
+          const badge = document.querySelector(`[data-sen-badge="${s.id}"]`);
+          if (led) led.className = `h-2 w-2 rounded-full ${active ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]' : 'bg-slate-700'}`;
+          if (badge) {
+            badge.textContent = active ? 'ON' : 'OFF';
+            badge.className = `mono text-[10px] px-1.5 py-0.5 rounded ${active ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-400'}`;
+          }
+        });
+
+        // Pilot lamps
+        PILOT_LAMPS.forEach(l => {
+          const el = document.getElementById(`lamp_${l.id}`);
+          if (!el) return;
+          const isOn = !!state.outputs[l.id];
+          el.classList.toggle('on', isOn);
+          el.classList.toggle('off', !isOn);
+        });
+
+        // Upper controls
+        UPPER_CONTROLS.forEach(c => {
+          const active = !!state.inputs[c.id];
+          const dot = document.getElementById(`ctrlDot_${c.id}`);
+          if (dot) {
+            dot.className = `h-5 w-5 rounded-full border mb-1.5 ${
+              active
+                ? 'bg-sky-400 border-white shadow-[0_0_10px_#38bdf8]'
+                : 'bg-slate-600 border-slate-400'
+            }`;
+          }
+        });
+
+        // Bottom switches
+        BOTTOM_SWITCHES.forEach(sw => {
+          const active = !!state.inputs[sw.id];
+          const pill = document.getElementById(`swPill_${sw.id}`);
+          if (pill) {
+            pill.textContent = active ? '1' : '0';
+            pill.className = `mono text-[10px] px-2 py-0.5 rounded font-semibold ${active ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}`;
+          }
+        });
+
+        // E-Stop
+        const estopBtn = document.getElementById('estopBtn');
+        const estopStatus = document.getElementById('estopStatusLabel');
+        const estopReset = document.getElementById('estopResetBtn');
+        estopBtn.classList.toggle('latched', state.inputs.estop);
+        estopBtn.setAttribute('aria-pressed', String(state.inputs.estop));
+        if (state.inputs.estop) {
+          estopStatus.textContent = 'BLOKIRANO (TRIP)';
+          estopStatus.className = 'mono text-[11px] font-bold text-rose-950';
+          estopReset.classList.remove('hidden');
+        } else {
+          estopStatus.textContent = 'AKTIVNO (OK)';
+          estopStatus.className = 'mono text-[11px] font-bold text-emerald-950';
+          estopReset.classList.add('hidden');
+        }
+
+        // PLC rack LEDs
+        const diKeys = ['estop', 'sen_ind', 'sen_cap', 'sen_opt', 'sen_ult', 'btn_start', 'btn_stop', 'sel_auto'];
+        diKeys.forEach((k, idx) => {
+          const led = document.querySelector(`[data-di="${idx}"]`);
+          if (led) led.className = `h-2 w-2 rounded-full ${state.inputs[k] ? 'bg-emerald-500 shadow-[0_0_5px_#22c55e]' : 'bg-slate-400'}`;
+        });
+        PILOT_LAMPS.forEach((l, idx) => {
+          const led = document.querySelector(`[data-dq="${idx}"]`);
+          if (led) led.className = `h-2 w-2 rounded-full ${state.outputs[l.id] ? 'bg-amber-500 shadow-[0_0_5px_#f59e0b]' : 'bg-slate-400'}`;
+        });
+
+        const ledEth = document.getElementById('ledEth');
+        ledEth.className = `h-2 w-2 rounded-full ${state.wsConnected ? 'bg-sky-500 shadow-[0_0_6px_#0ea5e9]' : 'bg-slate-400'}`;
+
+        // Bridge status indicator
+        const bridgeDot = document.getElementById('bridgeDot');
+        const bridgeText = document.getElementById('bridgeText');
+        if (state.wsConnected) {
+          bridgeDot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+          bridgeText.textContent = `Connected (${WS_URL})`;
+        } else if (state.mode === 'live') {
+          bridgeDot.className = 'h-2 w-2 rounded-full bg-rose-500';
+          bridgeText.textContent = 'Disconnected (502/WS)';
+        } else {
+          bridgeDot.className = 'h-2 w-2 rounded-full bg-amber-400';
+          bridgeText.textContent = 'Local Demo Mode';
+        }
+
+        renderHmiScreen();
+        renderIoMonitor();
+      }
+
+      function renderHmiScreen() {
+        const screen = document.getElementById('hmiScreen');
+        if (!screen) return;
+
+        if (state.hmiTab === 'alarms') {
+          screen.innerHTML = `
+            <div class="text-[11px] text-rose-300 font-semibold">ALARMI &amp; SIGURNOST</div>
+            <div class="space-y-1 text-[11px]">
+              <div class="${state.inputs.estop ? 'text-rose-400 font-bold' : 'text-emerald-400'}">
+                • E-STOP (${state.addressMap.estop}): ${state.inputs.estop ? 'AKTIVIRAN' : 'OK'}
+              </div>
+              <div class="${state.alarmLatched ? 'text-amber-300' : 'text-slate-400'}">
+                • ALARM LATCH: ${state.alarmLatched ? 'POTREBNA POTVRDA' : 'NEMA'}
+              </div>
+            </div>
+            <div class="text-[10px] text-slate-500">Mod: ${state.mode.toUpperCase()}</div>
+          `;
+          return;
+        }
+
+        if (state.hmiTab === 'vfd') {
+          const pct = state.motorRunning ? Math.max(state.vfdSpeedPct, 50) : 0;
+          screen.innerHTML = `
+            <div class="text-[11px] text-sky-300 font-semibold">ALTIVAR TELEMETRIJA</div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span>${state.addressMap.vfd_speed}</span>
+                <span class="text-emerald-400">${(pct * 0.5).toFixed(1)} Hz</span>
+              </div>
+              <div class="w-full h-3 bg-slate-800 rounded overflow-hidden">
+                <div class="h-full bg-emerald-400 transition-all" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="text-[10px] text-slate-400">Status: ${state.motorRunning ? 'RUNNING' : 'STOPPED'}</div>
+          `;
+          return;
+        }
+
+        screen.innerHTML = `
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-sky-300 font-semibold">M340 STATUS</span>
+            <span class="px-1.5 py-0.5 rounded ${state.motorRunning ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">
+              ${state.motorRunning ? 'RUN' : 'IDLE'}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <div class="bg-slate-900/90 px-2 py-1 rounded border border-slate-800">
+              REŽIM: <span class="text-sky-300">${state.inputs.sel_auto ? 'AUTO' : 'MAN'}</span>
+            </div>
+            <div class="bg-slate-900/90 px-2 py-1 rounded border border-slate-800">
+              SCAN: <span class="text-emerald-300">#${state.scanCount}</span>
+            </div>
+          </div>
+          <div class="text-[10px] text-slate-500 truncate">${state.preset}</div>
+        `;
+      }
+
+      function renderIoMonitor() {
+        const badges = document.getElementById('ioSummaryBadges');
+        const chips = document.getElementById('ioMonitorChips');
+
+        const activeInputs = Object.keys(state.inputs).filter(k => state.inputs[k]).length;
+        const activeOutputs = Object.keys(state.outputs).filter(k => state.outputs[k]).length;
+
+        badges.innerHTML = `
+          <span class="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800/70">IN ON: ${activeInputs}</span>
+          <span class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800/70">OUT ON: ${activeOutputs}</span>
+          <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">${state.addressMap.vfd_speed}=${state.vfdSpeedPct}%</span>
+        `;
+
+        const entries = [
+          ...Object.entries(state.inputs).map(([k, v]) => ({ addr: state.addressMap[k] || k, active: v, kind: 'I/M' })),
+          ...Object.entries(state.outputs).map(([k, v]) => ({ addr: state.addressMap[k] || k, active: v, kind: 'Q' }))
+        ];
+
+        chips.innerHTML = entries.map(e => `
+          <span class="mono text-[11px] px-2 py-0.5 rounded border ${
+            e.active
+              ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 font-semibold'
+              : 'bg-slate-900 border-slate-800 text-slate-500'
+          }">${e.addr}:${e.active ? '1' : '0'}</span>
+        `).join('');
+      }
+
+      function connectWebSocket() {
+        if (state.ws) {
+          try { state.ws.close(); } catch {}
+          state.ws = null;
+        }
+        try {
+          const ws = new WebSocket(WS_URL);
+          state.ws = ws;
+          ws.onopen = () => {
+            state.wsConnected = true;
+            showToast(`Povezano na ${WS_URL}`);
+            updateVisuals();
+          };
+          ws.onmessage = (evt) => {
+            try {
+              const data = JSON.parse(evt.data);
+              if (data.coils) {
+                PILOT_LAMPS.forEach(l => {
+                  const addr = state.addressMap[l.id];
+                  if (Object.prototype.hasOwnProperty.call(data.coils, addr)) {
+                    state.outputs[l.id] = !!data.coils[addr];
+                  }
+                });
+              }
+              if (data.registers && Object.prototype.hasOwnProperty.call(data.registers, state.addressMap.vfd_speed)) {
+                state.vfdSpeedPct = Number(data.registers[state.addressMap.vfd_speed]) || 0;
+              }
+              state.scanCount += 1;
+              updateVisuals();
+            } catch {}
+          };
+          ws.onerror = () => {
+            state.wsConnected = false;
+            updateVisuals();
+          };
+          ws.onclose = () => {
+            state.wsConnected = false;
+            updateVisuals();
+          };
+        } catch {
+          state.wsConnected = false;
+          showToast('Nije moguće otvoriti WebSocket konekciju.');
+        }
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        const demoBtn = document.getElementById('modeDemoBtn');
+        const liveBtn = document.getElementById('modeLiveBtn');
+        if (mode === 'live') {
+          liveBtn.className = 'px-2.5 py-1 rounded-md font-medium bg-emerald-600 text-white transition cursor-pointer';
+          demoBtn.className = 'px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer';
+          connectWebSocket();
+        } else {
+          demoBtn.className = 'px-2.5 py-1 rounded-md font-medium bg-sky-600 text-white transition cursor-pointer';
+          liveBtn.className = 'px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer';
+          if (state.ws) {
+            try { state.ws.close(); } catch {}
+            state.ws = null;
+          }
+          state.wsConnected = false;
+          runScanCycle();
+        }
+      }
+
+      // Mapping drawer controls
+      function openMappingDrawer() {
+        const body = document.getElementById('mappingFormBody');
+        body.innerHTML = Object.keys(DEFAULT_MAP).map(key => `
+          <div class="flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2">
+            <label for="map_${key}" class="text-xs font-medium text-slate-200">${key}</label>
+            <input id="map_${key}" data-map-key="${key}" type="text" value="${state.addressMap[key]}"
+              class="mono w-32 bg-slate-950 border border-slate-700 focus:border-sky-500 rounded px-2 py-1 text-xs text-sky-300 outline-none" />
+          </div>
+        `).join('');
+        document.getElementById('mappingDrawer').classList.remove('hidden');
+      }
+
+      function closeMappingDrawer() {
+        document.getElementById('mappingDrawer').classList.add('hidden');
+      }
+
+      function bindEvents() {
+        // Sensors
+        document.getElementById('sensorsContainer').addEventListener('click', e => {
+          const btn = e.target.closest('[data-sensor]');
+          if (!btn) return;
+          const id = btn.getAttribute('data-sensor');
+          state.inputs[id] = !state.inputs[id];
+          runScanCycle();
+        });
+
+        // Upper controls
+        document.getElementById('upperControlsGrid').addEventListener('click', e => {
+          const btn = e.target.closest('[data-ctrl]');
+          if (!btn) return;
+          const id = btn.getAttribute('data-ctrl');
+          const kind = btn.getAttribute('data-kind');
+          if (kind === 'latch') {
+            state.inputs[id] = !state.inputs[id];
+          } else {
+            state.inputs[id] = true;
+            runScanCycle();
+            setTimeout(() => {
+              state.inputs[id] = false;
+              runScanCycle();
+            }, 350);
+            return;
+          }
+          runScanCycle();
+        });
+
+        // Bottom switches
+        document.getElementById('bottomSwitchesGrid').addEventListener('click', e => {
+          const btn = e.target.closest('[data-switch]');
+          if (!btn) return;
+          const id = btn.getAttribute('data-switch');
+          state.inputs[id] = !state.inputs[id];
+          runScanCycle();
+        });
+
+        // E-Stop
+        document.getElementById('estopBtn').addEventListener('click', () => {
+          state.inputs.estop = true;
+          runScanCycle();
+          showToast('E-STOP aktiviran — izlazi blokirani.');
+        });
+        document.getElementById('estopResetBtn').addEventListener('click', () => {
+          state.inputs.estop = false;
+          runScanCycle();
+          showToast('E-STOP resetovan (povučen).');
+        });
+
+        // VFD controls
+        document.getElementById('vfdSlider').addEventListener('input', e => {
+          state.vfdSpeedPct = Number(e.target.value);
+          runScanCycle();
+        });
+        document.getElementById('vfdKnobBtn').addEventListener('click', () => {
+          if (state.inputs.estop) return;
+          state.motorRunning = !state.motorRunning;
+          runScanCycle();
+        });
+
+        // HMI tabs
+        document.querySelectorAll('.hmi-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.hmiTab = btn.getAttribute('data-hmi-tab');
+            document.querySelectorAll('.hmi-tab').forEach(b => {
+              const active = b === btn;
+              b.className = `hmi-tab px-2 py-0.5 rounded text-[10px] font-medium cursor-pointer ${active ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}`;
+            });
+            renderHmiScreen();
+          });
+        });
+
+        // Top bar actions
+        document.getElementById('modeDemoBtn').addEventListener('click', () => setMode('demo'));
+        document.getElementById('modeLiveBtn').addEventListener('click', () => setMode('live'));
+        document.getElementById('btnBridgeToggle').addEventListener('click', () => setMode('live'));
+        document.getElementById('presetSelect').addEventListener('change', e => {
+          state.preset = e.target.value;
+          runScanCycle();
+        });
+        document.getElementById('btnResetAll').addEventListener('click', () => {
+          Object.keys(state.inputs).forEach(k => { state.inputs[k] = false; });
+          state.inputs.sel_auto = true;
+          state.motorRunning = false;
+          state.alarmLatched = false;
+          state.vfdSpeedPct = 0;
+          document.getElementById('vfdSlider').value = '0';
+          runScanCycle();
+          showToast('Svi ulazi i izlazi resetovani.');
+        });
+
+        // Mapping drawer
+        document.getElementById('btnMapping').addEventListener('click', openMappingDrawer);
+        document.getElementById('closeMappingBtn').addEventListener('click', closeMappingDrawer);
+        document.getElementById('mappingBackdrop').addEventListener('click', closeMappingDrawer);
+        document.getElementById('resetMappingBtn').addEventListener('click', () => {
+          state.addressMap = { ...DEFAULT_MAP };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.addressMap));
+          openMappingDrawer();
+          updateVisuals();
+          showToast('Vraćeno zadano mapiranje adresa.');
+        });
+        document.getElementById('saveMappingBtn').addEventListener('click', () => {
+          const inputs = document.querySelectorAll('[data-map-key]');
+          inputs.forEach(inp => {
+            const k = inp.getAttribute('data-map-key');
+            const val = inp.value.trim();
+            if (val) state.addressMap[k] = val;
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.addressMap));
+          closeMappingDrawer();
+          updateVisuals();
+          showToast('Mapiranje adresa sačuvano.');
+        });
+
+        // bridge.py modal
+        const bridgeModal = document.getElementById('bridgeModal');
+        document.getElementById('bridgeCodeBlock').textContent = BRIDGE_PYTHON_CODE;
+        document.getElementById('btnBridgeCode').addEventListener('click', () => {
+          bridgeModal.classList.remove('hidden');
+          bridgeModal.classList.add('flex');
+        });
+        const closeBridge = () => {
+          bridgeModal.classList.add('hidden');
+          bridgeModal.classList.remove('flex');
+        };
+        document.getElementById('closeBridgeBtn').addEventListener('click', closeBridge);
+        document.getElementById('bridgeBackdrop').addEventListener('click', closeBridge);
+        document.getElementById('copyBridgeBtn').addEventListener('click', () => {
+          const ta = document.createElement('textarea');
+          ta.value = BRIDGE_PYTHON_CODE;
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('bridge.py kod kopiran u clipboard.');
+          } finally {
+            document.body.removeChild(ta);
+          }
+        });
+
+        document.getElementById('toastClose').addEventListener('click', () => {
+          document.getElementById('toastBanner').classList.add('hidden');
+        });
+      }
+
+      // Init
+      renderStaticControls();
+      bindEvents();
+      runScanCycle();
+      setInterval(() => {
+        if (state.mode === 'demo') runScanCycle();
+      }, 600);
+    })();
+  </script>
+</body>
+</html>
