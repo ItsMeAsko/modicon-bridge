@@ -19,7 +19,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Build single-file EXE
-        run: pyinstaller --noconfirm --onefile --name modicon_bridge --add-data "modicon_m340_trainer.html;." bridge.py
+        run: pyinstaller --noconfirm --onefile --name modicon_bridge --add-data "modicon_m340_plc_trainer_simulator.html;." bridge.py
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
