@@ -22,11 +22,11 @@ def resource_path(filename: str) -> str:
 
 
 def start_http_server() -> None:
-    html_file = resource_path("modicon_m340_trainer.html")
+    html_file = resource_path("modicon_m340_plc_trainer_simulator.html")
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def do_GET(self):
-            if self.path in ("/", "/index.html", "/modicon_m340_trainer.html"):
+            if self.path in ("/", "/index.html", "/modicon_m340_plc_trainer_simulator.html"):
                 with open(html_file, "rb") as f:
                     data = f.read()
                 self.send_response(200)
